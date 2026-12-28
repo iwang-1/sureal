@@ -40,6 +40,14 @@ class CommandLineTest(MyTestCase):
         ret = run_process(cmd, shell=True)
         self.assertEqual(ret, 0)
 
+    def test_pc_models_with_json(self):
+        exe = SurealConfig.root_path('sureal', '__main__.py')
+        cmd = "{exe} --dataset {ds} --models THURSTONE_MLE BT_MLE --output-dir {od}".format(
+            exe=exe, ds=SurealConfig.test_resource_path('lukas_pc_dataset.json'),
+            od=self.output_dir)
+        ret = run_process(cmd, shell=True)
+        self.assertEqual(ret, 0)
+
     def test_deprecated_cmd(self):
         exe = SurealConfig.root_path('sureal', 'cmd_deprecated.py')
         cmd = "{exe} MLE_CO_AP2 {ds} --output-dir {od}".format(

@@ -228,11 +228,11 @@ Not every subject needs to appear in every ``os`` dictionary::
 
     "os": {"Alice": 5, "Bob": [4, 4], "Charlie": [5, 4, 5]}
 
-**Paired comparison (PC) format** - For PC datasets, the key is a tuple of subject name and the ``asset_id`` of the compared video::
+**Paired comparison (PC) format** - For PC datasets, each subject name maps to a dict whose key is the ``asset_id`` of the compared video::
 
-    "os": {["Alice", 1]: 1, ["Bob", 3]: 0}
+    "os": {"Alice": {"1": 1}, "Bob": {"3": 0}}
 
-where 1 and 3 are the ``asset_id`` of the videos compared against, and the values indicate the comparison result.
+where 1 and 3 are the ``asset_id`` of the videos compared against, and the values indicate the comparison result. In the Python format, the key is a tuple of subject name and ``asset_id`` instead, e.g. ``{('Alice', 1): 1, ('Bob', 3): 0}``.
 For an example PC dataset, refer to `lukas_pc_dataset.json <resource/dataset/lukas_pc_dataset.json>`_.
 
 Note that for PC models, we currently do not yet support repetitions.

@@ -145,6 +145,26 @@ class DatasetLoaderTest(unittest.TestCase):
         self.assertEqual(len(yaml_dataset.ref_videos), len(json_dataset.ref_videos))
         self.assertEqual(len(yaml_dataset.dis_videos), len(json_dataset.dis_videos))
 
+    def test_pc_json_and_python_equivalent(self):
+        """Test that a paired comparison dataset has the same votes in JSON and Python."""
+        json_dataset = load_dataset(SurealConfig.test_resource_path('lukas_pc_dataset.json'))
+        py_dataset = load_dataset(SurealConfig.test_resource_path('lukas_pc_dataset.py'))
+
+        self.assertEqual(json_dataset.dis_videos, py_dataset.dis_videos)
+
+    def test_save_json_dataset_not_representable(self):
+        """Test that saving fails instead of silently leaving out dis_videos."""
+        dataset = load_dataset(SurealConfig.test_resource_path('test_dataset_os_as_dict.py'))
+        data = {
+            'ref_videos': dataset.ref_videos,
+            'dis_videos': [{'asset_id': 0, 'content_id': 0, 'path': 'test.yuv', 'os': [{1, 2}]}]
+        }
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = os.path.join(temp_dir, 'dataset.json')
+            with self.assertRaises(DatasetValidationError):
+                save_dataset_json(data, temp_path)
+            self.assertFalse(os.path.exists(temp_path))
+
 
 if __name__ == '__main__':
     unittest.main()

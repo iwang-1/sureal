@@ -97,6 +97,36 @@ def _dict_to_namespace(data: Dict[str, Any]) -> Namespace:
     return Namespace(**data)
 
 
+def _flatten_pc_scores(data: Dict[str, Any]) -> None:
+    """
+    Convert paired comparison scores in place from the nested form used in JSON
+    and YAML files, {subject: {asset_id: score}}, to the form expected by
+    PairedCompDatasetReader, {(subject, asset_id): score}.
+    """
+    for dis_video in data['dis_videos']:
+        scores = dis_video['os']
+        if isinstance(scores, dict) and any(isinstance(v, dict) for v in scores.values()):
+            dis_video['os'] = {
+                (subject, int(asset_id)): score  # JSON keys are always strings
+                for subject, compared in scores.items()
+                for asset_id, score in compared.items()
+            }
+
+
+def _nest_pc_scores(dis_video: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Inverse of _flatten_pc_scores for one dis_video. Returns the dis_video
+    unchanged if it has no paired comparison scores.
+    """
+    scores = dis_video.get('os')
+    if not isinstance(scores, dict) or not any(isinstance(key, tuple) for key in scores):
+        return dis_video
+    nested = {}
+    for (subject, asset_id), score in scores.items():
+        nested.setdefault(subject, {})[asset_id] = score
+    return {**dis_video, 'os': nested}
+
+
 def load_json_dataset(filepath: str) -> Namespace:
     """
     Load a dataset from a JSON file.
@@ -111,6 +141,7 @@ def load_json_dataset(filepath: str) -> Namespace:
         data = json.load(f)
 
     validate_dataset(data, filepath)
+    _flatten_pc_scores(data)
     return _dict_to_namespace(data)
 
 
@@ -139,6 +170,7 @@ def load_yaml_dataset(filepath: str) -> Namespace:
         data = yaml.safe_load(f)
 
     validate_dataset(data, filepath)
+    _flatten_pc_scores(data)
     return _dict_to_namespace(data)
 
 
@@ -242,6 +274,10 @@ def save_dataset_json(dataset: Union[Namespace, Any, Dict], filepath: str,
         dataset: Dataset object (Namespace, module, or dict)
         filepath: Output file path
         indent: JSON indentation (default 2)
+
+    Raises:
+        DatasetValidationError: If a required field is missing or cannot be
+            represented in JSON
     """
     if isinstance(dataset, dict):
         data = dataset
@@ -253,12 +289,17 @@ def save_dataset_json(dataset: Union[Namespace, Any, Dict], filepath: str,
     for key, value in data.items():
         if key.startswith('_'):
             continue
+        if key == 'dis_videos':
+            value = [_nest_pc_scores(dis_video) for dis_video in value]
         try:
             json.dumps(value)
             serializable_data[key] = value
         except (TypeError, ValueError):
             # Skip non-serializable values (like module references)
             pass
+
+    # do not write a file that cannot be loaded back
+    validate_dataset(serializable_data)
 
     with open(filepath, 'w') as f:
         json.dump(serializable_data, f, indent=indent)
